@@ -1,0 +1,134 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test xm4-core
+        working-directory: core
+        run: cargo test
+
+      - name: Test src-tauri
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build release binary & NSIS installer
+        run: npx tauri build
+
+      - name: Smoke test Connect Card with --autostart --demo
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\dev.xm4connect.desktop\logs\app.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $app = Start-Process "src-tauri\target\release\xm4-connect.exe" -ArgumentList "--autostart", "--demo" -PassThru
+          $said = { if (Test-Path $log) { Get-Content $log } }
+          $shown = { [bool](& $said | Select-String "Showing Card" -Quiet) }
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline -and -not $app.HasExited -and -not (& $shown)) { Start-Sleep -Seconds 1 }
+          & $said
+          $exited = $app.HasExited
+          $code = if ($exited) { $app.ExitCode } else { 0 }
+          if (-not $exited) { Stop-Process -Id $app.Id -Force }
+          if ($exited) { throw "XM4 Connect exited unexpectedly with code $code" }
+          if (-not (& $shown)) { throw "Connect Card did not appear within 90s" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xm4-connect-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  windows-arm64:
+    name: Windows ARM64
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test xm4-core
+        working-directory: core
+        run: cargo test
+
+      - name: Test src-tauri
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build release binary & NSIS installer
+        run: npx tauri build
+
+      - name: Smoke test Connect Card with --autostart --demo
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\dev.xm4connect.desktop\logs\app.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $app = Start-Process "src-tauri\target\release\xm4-connect.exe" -ArgumentList "--autostart", "--demo" -PassThru
+          $said = { if (Test-Path $log) { Get-Content $log } }
+          $shown = { [bool](& $said | Select-String "Showing Card" -Quiet) }
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline -and -not $app.HasExited -and -not (& $shown)) { Start-Sleep -Seconds 1 }
+          & $said
+          $exited = $app.HasExited
+          $code = if ($exited) { $app.ExitCode } else { 0 }
+          if (-not $exited) { Stop-Process -Id $app.Id -Force }
+          if ($exited) { throw "XM4 Connect exited unexpectedly with code $code" }
+          if (-not (& $shown)) { throw "Connect Card did not appear within 90s" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xm4-connect-windows-arm64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe

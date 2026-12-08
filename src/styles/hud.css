@@ -1,0 +1,230 @@
+/* Official Sony Sound Connect surface primitives, telemetry readouts, and gauges. */
+
+.hud {
+  position: relative;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  box-shadow: inset 0 1px 0 var(--edge-highlight), var(--shadow-panel);
+}
+
+@media (forced-colors: active) {
+  .hud {
+    background: Canvas;
+  }
+}
+
+.eyebrow {
+  font-family: var(--font-text);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  border-top: 1px solid var(--hairline);
+}
+
+.telemetry-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  min-width: 0;
+  border-right: 1px solid var(--hairline);
+}
+
+.telemetry-cell:last-child {
+  border-right: none;
+}
+
+.telemetry-value {
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.telemetry-value.is-accent {
+  color: var(--accent);
+}
+
+.telemetry-value.is-copper {
+  color: var(--sony-copper);
+}
+
+/* Status indicator dot */
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.live-dot.is-live {
+  background: var(--status-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 16%, transparent);
+}
+
+.live-dot.is-warn {
+  background: var(--status-caution-fg);
+}
+
+/* ----- Battery tick gauge ----- */
+
+.gauge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gauge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gauge-tick {
+  stroke: var(--hairline-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.gauge-tick.is-lit {
+  stroke: var(--gauge-color, var(--accent));
+}
+
+.gauge.is-low {
+  --gauge-color: var(--status-critical);
+}
+
+.gauge.is-charging {
+  --gauge-color: var(--status-success);
+}
+
+.gauge-sweep .gauge-tick.is-lit {
+  animation: xm4-tick-in 520ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 9ms);
+}
+
+@keyframes xm4-tick-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.gauge-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.gauge-value {
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge-value small {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-left: 1px;
+}
+
+/* ----- EQ response curve ----- */
+
+.eq-curve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+
+.eq-curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+}
+
+.eq-curve-fill {
+  fill: url(#eq-curve-gradient);
+  stroke: none;
+}
+
+.eq-curve-grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.eq-mini {
+  position: relative;
+  width: 88px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  background: var(--surface-card-secondary);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.eq-mini::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 1px;
+  background: var(--eq-zero-line);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  font-family: var(--font-text);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+}
+
+.chip.is-accent {
+  border-color: var(--sony-copper-border);
+  background: var(--sony-copper-wash);
+  color: var(--sony-copper);
+}
