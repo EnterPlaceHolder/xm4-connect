@@ -4,3 +4,4 @@ core/target/
 src-tauri/target/
 local/
 PLAN.md
+src-tauri/gen/schemas/

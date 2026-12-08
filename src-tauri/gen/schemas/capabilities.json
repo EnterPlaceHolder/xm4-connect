@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"Allow flyout and dashboard windows to talk to the app's own commands and events.","local":true,"windows":["flyout","dashboard"],"permissions":["core:default"]}}
