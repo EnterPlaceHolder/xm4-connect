@@ -1,0 +1,178 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test xm4-core
+        working-directory: core
+        run: cargo test
+
+      - name: Test src-tauri
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build release binary & NSIS installer
+        run: npx tauri build
+
+      - name: Smoke test Connect Card with --autostart --demo
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\dev.xm4connect.desktop\logs\app.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $app = Start-Process "src-tauri\target\release\xm4-connect.exe" -ArgumentList "--autostart", "--demo" -PassThru
+          $said = { if (Test-Path $log) { Get-Content $log } }
+          $shown = { [bool](& $said | Select-String "Showing Card" -Quiet) }
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline -and -not $app.HasExited -and -not (& $shown)) { Start-Sleep -Seconds 1 }
+          & $said
+          $exited = $app.HasExited
+          $code = if ($exited) { $app.ExitCode } else { 0 }
+          if (-not $exited) { Stop-Process -Id $app.Id -Force }
+          if ($exited) { throw "XM4 Connect exited unexpectedly with code $code" }
+          if (-not (& $shown)) { throw "Connect Card did not appear within 90s" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xm4-connect-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  windows-arm64:
+    name: Windows ARM64
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test xm4-core
+        working-directory: core
+        run: cargo test
+
+      - name: Test src-tauri
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build release binary & NSIS installer
+        run: npx tauri build
+
+      - name: Smoke test Connect Card with --autostart --demo
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\dev.xm4connect.desktop\logs\app.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $app = Start-Process "src-tauri\target\release\xm4-connect.exe" -ArgumentList "--autostart", "--demo" -PassThru
+          $said = { if (Test-Path $log) { Get-Content $log } }
+          $shown = { [bool](& $said | Select-String "Showing Card" -Quiet) }
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline -and -not $app.HasExited -and -not (& $shown)) { Start-Sleep -Seconds 1 }
+          & $said
+          $exited = $app.HasExited
+          $code = if ($exited) { $app.ExitCode } else { 0 }
+          if (-not $exited) { Stop-Process -Id $app.Id -Force }
+          if ($exited) { throw "XM4 Connect exited unexpectedly with code $code" }
+          if (-not (& $shown)) { throw "Connect Card did not appear within 90s" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xm4-connect-windows-arm64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  publish:
+    name: Publish Release
+    needs: [windows-x64, windows-arm64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        shell: bash
+        run: ls -la release-assets
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(release-assets/*.exe)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No .exe release assets found"
+            exit 1
+          fi
+          NOTES=$(cat <<'EOF'
+          Windows 11 installers for **XM4 Connect** (`x64` and `ARM64`).
+
+          ### Highlights
+          - Real-time 3D WH-1000XM4 preview with pastel Sony interface (Windows 11 Light & Dark)
+          - Windows 11 Mica desktop window, Acrylic tray Quick Panel, live tray battery icon, and slide-up Connect Card
+          - Noise Cancelling, Wind Reduction, Ambient Sound (steps 1–20 + Focus on Voice), and NC Optimizer
+          - 6-band Equalizer + Clear Bass with live SVG response curve and seamless preset-to-Manual editing
+          - Bluetooth Multipoint (`Connect to two devices`), registered device management, and automatic Sound Connect control sharing
+          EOF
+          )
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "XM4 Connect $GITHUB_REF_NAME" \
+              --notes "$NOTES"
+          fi
